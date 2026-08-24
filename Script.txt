@@ -1,0 +1,474 @@
+-- // ============================================
+-- // Y7Scripts - CALCULADORA MÁS CORTA
+-- // Ancho 240px, altura reducida a 300px
+-- // Optimizado para Delta Executor Móvil
+-- // ============================================
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+
+-- // Variables
+local currentInput = ""
+local previousInput = ""
+local operation = nil
+local resultDisplayed = false
+local isDragging = false
+local dragStartPos = Vector2.new(0, 0)
+local frameStartPos = Vector2.new(0, 0)
+local isMinimized = false
+
+-- // ============================================
+-- // CREAR GUI
+-- // ============================================
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "Y7Calculator"
+ScreenGui.Parent = player:WaitForChild("PlayerGui")
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+-- // Contenedor: 240x300 (más corto)
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 240, 0, 300)
+MainFrame.Position = UDim2.new(0.5, -120, 0.5, -150)
+MainFrame.BackgroundColor3 = Color3.fromRGB(10, 15, 30)
+MainFrame.BorderSizePixel = 0
+MainFrame.Parent = ScreenGui
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 12)
+UICorner.Parent = MainFrame
+
+local BlueStroke = Instance.new("UIStroke")
+BlueStroke.Color = Color3.fromRGB(60, 120, 255)
+BlueStroke.Thickness = 2
+BlueStroke.Transparency = 0
+BlueStroke.Parent = MainFrame
+
+-- // ============================================
+-- // BARRA SUPERIOR
+-- // ============================================
+local TopBar = Instance.new("TextButton")
+TopBar.Size = UDim2.new(1, 0, 0, 35)
+TopBar.Position = UDim2.new(0, 0, 0, 0)
+TopBar.BackgroundColor3 = Color3.fromRGB(20, 30, 60)
+TopBar.BorderSizePixel = 0
+TopBar.Text = ""
+TopBar.AutoButtonColor = false
+TopBar.Parent = MainFrame
+
+local TopBarCorner = Instance.new("UICorner")
+TopBarCorner.CornerRadius = UDim.new(0, 12)
+TopBarCorner.Parent = TopBar
+
+-- // Título
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(0, 90, 1, 0)
+Title.Position = UDim2.new(0, 10, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "🔢 Y7Calc"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.Font = Enum.Font.GothamBlack
+Title.TextSize = 12
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = TopBar
+
+-- // Botón minimizar
+local MinimizeButton = Instance.new("TextButton")
+MinimizeButton.Size = UDim2.new(0, 26, 0, 22)
+MinimizeButton.Position = UDim2.new(1, -60, 0, 6)
+MinimizeButton.BackgroundColor3 = Color3.fromRGB(255, 180, 50)
+MinimizeButton.BorderSizePixel = 0
+MinimizeButton.Text = "—"
+MinimizeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+MinimizeButton.Font = Enum.Font.GothamBold
+MinimizeButton.TextSize = 12
+MinimizeButton.AutoButtonColor = true
+MinimizeButton.ZIndex = 10
+MinimizeButton.Parent = TopBar
+
+local MinimizeCorner = Instance.new("UICorner")
+MinimizeCorner.CornerRadius = UDim.new(0, 5)
+MinimizeCorner.Parent = MinimizeButton
+
+-- // Botón cerrar
+local CloseButton = Instance.new("TextButton")
+CloseButton.Size = UDim2.new(0, 26, 0, 22)
+CloseButton.Position = UDim2.new(1, -30, 0, 6)
+CloseButton.BackgroundColor3 = Color3.fromRGB(255, 60, 60)
+CloseButton.BorderSizePixel = 0
+CloseButton.Text = "✕"
+CloseButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseButton.Font = Enum.Font.GothamBold
+CloseButton.TextSize = 10
+CloseButton.AutoButtonColor = true
+CloseButton.ZIndex = 10
+CloseButton.Parent = TopBar
+
+local CloseCorner = Instance.new("UICorner")
+CloseCorner.CornerRadius = UDim.new(0, 5)
+CloseCorner.Parent = CloseButton
+
+-- // ============================================
+-- // PANTALLA COMPACTA
+-- // ============================================
+local DisplayFrame = Instance.new("Frame")
+DisplayFrame.Size = UDim2.new(1, -16, 0, 45)
+DisplayFrame.Position = UDim2.new(0, 8, 0, 40)
+DisplayFrame.BackgroundColor3 = Color3.fromRGB(5, 8, 15)
+DisplayFrame.BorderSizePixel = 0
+DisplayFrame.Parent = MainFrame
+
+local DisplayCorner = Instance.new("UICorner")
+DisplayCorner.CornerRadius = UDim.new(0, 6)
+DisplayCorner.Parent = DisplayFrame
+
+local DisplayStroke = Instance.new("UIStroke")
+DisplayStroke.Color = Color3.fromRGB(60, 120, 255)
+DisplayStroke.Thickness = 1
+DisplayStroke.Transparency = 0.5
+DisplayStroke.Parent = DisplayFrame
+
+-- // Texto anterior
+local PreviousText = Instance.new("TextLabel")
+PreviousText.Size = UDim2.new(1, -12, 0, 15)
+PreviousText.Position = UDim2.new(0, 6, 0, 2)
+PreviousText.BackgroundTransparency = 1
+PreviousText.Text = ""
+PreviousText.TextColor3 = Color3.fromRGB(150, 150, 180)
+PreviousText.Font = Enum.Font.Code
+PreviousText.TextSize = 9
+PreviousText.TextXAlignment = Enum.TextXAlignment.Right
+PreviousText.Parent = DisplayFrame
+
+-- // Texto resultado
+local ResultText = Instance.new("TextLabel")
+ResultText.Size = UDim2.new(1, -12, 0, 25)
+ResultText.Position = UDim2.new(0, 6, 0, 18)
+ResultText.BackgroundTransparency = 1
+ResultText.Text = "0"
+ResultText.TextColor3 = Color3.fromRGB(255, 255, 255)
+ResultText.Font = Enum.Font.Code
+ResultText.TextSize = 20
+ResultText.TextXAlignment = Enum.TextXAlignment.Right
+ResultText.Parent = DisplayFrame
+
+-- // ============================================
+-- // CONTENEDOR DE BOTONES
+-- // ============================================
+local ButtonsFrame = Instance.new("Frame")
+ButtonsFrame.Size = UDim2.new(1, 0, 1, -90)
+ButtonsFrame.Position = UDim2.new(0, 0, 0, 90)
+ButtonsFrame.BackgroundTransparency = 1
+ButtonsFrame.BorderSizePixel = 0
+ButtonsFrame.Parent = MainFrame
+
+-- // ============================================
+-- // FUNCIONES
+-- // ============================================
+local function updateDisplay()
+    if currentInput == "" then
+        ResultText.Text = "0"
+    else
+        ResultText.Text = currentInput
+    end
+    
+    if operation and previousInput ~= "" then
+        PreviousText.Text = previousInput .. " " .. operation
+    else
+        PreviousText.Text = ""
+    end
+end
+
+local function calculate()
+    local num1 = tonumber(previousInput)
+    local num2 = tonumber(currentInput)
+    
+    if not num1 or not num2 or not operation then return end
+    
+    local result
+    
+    if operation == "+" then
+        result = num1 + num2
+    elseif operation == "−" then
+        result = num1 - num2
+    elseif operation == "×" then
+        result = num1 * num2
+    elseif operation == "÷" then
+        if num2 == 0 then
+            currentInput = ""
+            previousInput = ""
+            operation = nil
+            updateDisplay()
+            ResultText.Text = "Error"
+            return
+        end
+        result = num1 / num2
+    end
+    
+    if result == math.floor(result) then
+        currentInput = tostring(math.floor(result))
+    else
+        currentInput = string.format("%.4f", result)
+        currentInput = currentInput:gsub("%.0+$", "")
+    end
+    
+    previousInput = ""
+    operation = nil
+    resultDisplayed = true
+    updateDisplay()
+end
+
+-- // ============================================
+-- // BOTONES COMPACTOS
+-- // ============================================
+local function createButton(parent, position, size, text, color, callback)
+    local button = Instance.new("TextButton")
+    button.Size = size
+    button.Position = position
+    button.BackgroundColor3 = color
+    button.BorderSizePixel = 0
+    button.Text = text
+    button.TextColor3 = Color3.fromRGB(255, 255, 255)
+    button.Font = Enum.Font.GothamBold
+    button.TextSize = 14
+    button.AutoButtonColor = true
+    button.Parent = parent
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 6)
+    corner.Parent = button
+    
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(60, 120, 255)
+    stroke.Thickness = 1
+    stroke.Transparency = 0.6
+    stroke.Parent = button
+    
+    button.MouseButton1Click:Connect(callback)
+    
+    return button
+end
+
+-- // Dimensiones ultra compactas
+local buttonStartY = 0
+local buttonWidth = 50
+local buttonHeight = 38
+local gap = 4
+local startX = 8
+
+-- // Fila 1
+createButton(ButtonsFrame, UDim2.new(0, startX, 0, buttonStartY), UDim2.new(0, buttonWidth, 0, buttonHeight), "C", Color3.fromRGB(255, 80, 80), function()
+    currentInput = ""
+    previousInput = ""
+    operation = nil
+    resultDisplayed = false
+    updateDisplay()
+end)
+
+createButton(ButtonsFrame, UDim2.new(0, startX + buttonWidth + gap, 0, buttonStartY), UDim2.new(0, buttonWidth, 0, buttonHeight), "±", Color3.fromRGB(40, 50, 80), function()
+    if currentInput ~= "" then
+        if currentInput:sub(1, 1) == "-" then
+            currentInput = currentInput:sub(2)
+        else
+            currentInput = "-" .. currentInput
+        end
+        updateDisplay()
+    end
+end)
+
+createButton(ButtonsFrame, UDim2.new(0, startX + (buttonWidth + gap) * 2, 0, buttonStartY), UDim2.new(0, buttonWidth, 0, buttonHeight), "%", Color3.fromRGB(40, 50, 80), function()
+    local num = tonumber(currentInput)
+    if num then
+        currentInput = tostring(num / 100)
+        updateDisplay()
+    end
+end)
+
+createButton(ButtonsFrame, UDim2.new(0, startX + (buttonWidth + gap) * 3, 0, buttonStartY), UDim2.new(0, buttonWidth, 0, buttonHeight), "÷", Color3.fromRGB(60, 120, 255), function()
+    if currentInput ~= "" then
+        previousInput = currentInput
+        currentInput = ""
+        operation = "÷"
+        updateDisplay()
+    end
+end)
+
+-- // Fila 2
+local row2Y = buttonStartY + buttonHeight + gap
+
+createButton(ButtonsFrame, UDim2.new(0, startX, 0, row2Y), UDim2.new(0, buttonWidth, 0, buttonHeight), "7", Color3.fromRGB(30, 40, 65), function()
+    if resultDisplayed then currentInput = "" resultDisplayed = false end
+    currentInput = currentInput .. "7"
+    updateDisplay()
+end)
+
+createButton(ButtonsFrame, UDim2.new(0, startX + buttonWidth + gap, 0, row2Y), UDim2.new(0, buttonWidth, 0, buttonHeight), "8", Color3.fromRGB(30, 40, 65), function()
+    if resultDisplayed then currentInput = "" resultDisplayed = false end
+    currentInput = currentInput .. "8"
+    updateDisplay()
+end)
+
+createButton(ButtonsFrame, UDim2.new(0, startX + (buttonWidth + gap) * 2, 0, row2Y), UDim2.new(0, buttonWidth, 0, buttonHeight), "9", Color3.fromRGB(30, 40, 65), function()
+    if resultDisplayed then currentInput = "" resultDisplayed = false end
+    currentInput = currentInput .. "9"
+    updateDisplay()
+end)
+
+createButton(ButtonsFrame, UDim2.new(0, startX + (buttonWidth + gap) * 3, 0, row2Y), UDim2.new(0, buttonWidth, 0, buttonHeight), "×", Color3.fromRGB(60, 120, 255), function()
+    if currentInput ~= "" then
+        previousInput = currentInput
+        currentInput = ""
+        operation = "×"
+        updateDisplay()
+    end
+end)
+
+-- // Fila 3
+local row3Y = row2Y + buttonHeight + gap
+
+createButton(ButtonsFrame, UDim2.new(0, startX, 0, row3Y), UDim2.new(0, buttonWidth, 0, buttonHeight), "4", Color3.fromRGB(30, 40, 65), function()
+    if resultDisplayed then currentInput = "" resultDisplayed = false end
+    currentInput = currentInput .. "4"
+    updateDisplay()
+end)
+
+createButton(ButtonsFrame, UDim2.new(0, startX + buttonWidth + gap, 0, row3Y), UDim2.new(0, buttonWidth, 0, buttonHeight), "5", Color3.fromRGB(30, 40, 65), function()
+    if resultDisplayed then currentInput = "" resultDisplayed = false end
+    currentInput = currentInput .. "5"
+    updateDisplay()
+end)
+
+createButton(ButtonsFrame, UDim2.new(0, startX + (buttonWidth + gap) * 2, 0, row3Y), UDim2.new(0, buttonWidth, 0, buttonHeight), "6", Color3.fromRGB(30, 40, 65), function()
+    if resultDisplayed then currentInput = "" resultDisplayed = false end
+    currentInput = currentInput .. "6"
+    updateDisplay()
+end)
+
+createButton(ButtonsFrame, UDim2.new(0, startX + (buttonWidth + gap) * 3, 0, row3Y), UDim2.new(0, buttonWidth, 0, buttonHeight), "−", Color3.fromRGB(60, 120, 255), function()
+    if currentInput ~= "" then
+        previousInput = currentInput
+        currentInput = ""
+        operation = "−"
+        updateDisplay()
+    end
+end)
+
+-- // Fila 4
+local row4Y = row3Y + buttonHeight + gap
+
+createButton(ButtonsFrame, UDim2.new(0, startX, 0, row4Y), UDim2.new(0, buttonWidth, 0, buttonHeight), "1", Color3.fromRGB(30, 40, 65), function()
+    if resultDisplayed then currentInput = "" resultDisplayed = false end
+    currentInput = currentInput .. "1"
+    updateDisplay()
+end)
+
+createButton(ButtonsFrame, UDim2.new(0, startX + buttonWidth + gap, 0, row4Y), UDim2.new(0, buttonWidth, 0, buttonHeight), "2", Color3.fromRGB(30, 40, 65), function()
+    if resultDisplayed then currentInput = "" resultDisplayed = false end
+    currentInput = currentInput .. "2"
+    updateDisplay()
+end)
+
+createButton(ButtonsFrame, UDim2.new(0, startX + (buttonWidth + gap) * 2, 0, row4Y), UDim2.new(0, buttonWidth, 0, buttonHeight), "3", Color3.fromRGB(30, 40, 65), function()
+    if resultDisplayed then currentInput = "" resultDisplayed = false end
+    currentInput = currentInput .. "3"
+    updateDisplay()
+end)
+
+createButton(ButtonsFrame, UDim2.new(0, startX + (buttonWidth + gap) * 3, 0, row4Y), UDim2.new(0, buttonWidth, 0, buttonHeight), "+", Color3.fromRGB(60, 120, 255), function()
+    if currentInput ~= "" then
+        previousInput = currentInput
+        currentInput = ""
+        operation = "+"
+        updateDisplay()
+    end
+end)
+
+-- // Fila 5
+local row5Y = row4Y + buttonHeight + gap
+
+createButton(ButtonsFrame, UDim2.new(0, startX, 0, row5Y), UDim2.new(0, buttonWidth * 2 + gap, 0, buttonHeight), "0", Color3.fromRGB(30, 40, 65), function()
+    if resultDisplayed then currentInput = "" resultDisplayed = false end
+    currentInput = currentInput .. "0"
+    updateDisplay()
+end)
+
+createButton(ButtonsFrame, UDim2.new(0, startX + (buttonWidth + gap) * 2, 0, row5Y), UDim2.new(0, buttonWidth, 0, buttonHeight), ".", Color3.fromRGB(40, 50, 80), function()
+    if not currentInput:find("%.") then
+        if currentInput == "" then
+            currentInput = "0."
+        else
+            currentInput = currentInput .. "."
+        end
+        updateDisplay()
+    end
+end)
+
+createButton(ButtonsFrame, UDim2.new(0, startX + (buttonWidth + gap) * 3, 0, row5Y), UDim2.new(0, buttonWidth, 0, buttonHeight), "=", Color3.fromRGB(0, 180, 100), function()
+    calculate()
+end)
+
+-- // ============================================
+-- // ARRASTRE
+-- // ============================================
+TopBar.MouseButton1Down:Connect(function()
+    if isMinimized then return end
+    
+    isDragging = true
+    dragStartPos = UserInputService:GetMouseLocation()
+    frameStartPos = Vector2.new(
+        MainFrame.AbsolutePosition.X,
+        MainFrame.AbsolutePosition.Y
+    )
+end)
+
+RunService.RenderStepped:Connect(function()
+    if isDragging then
+        local currentMousePos = UserInputService:GetMouseLocation()
+        local deltaX = currentMousePos.X - dragStartPos.X
+        local deltaY = currentMousePos.Y - dragStartPos.Y
+        local newX = frameStartPos.X + deltaX
+        local newY = frameStartPos.Y + deltaY
+        MainFrame.Position = UDim2.new(0, newX, 0, newY)
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or 
+       input.UserInputType == Enum.UserInputType.Touch then
+        isDragging = false
+    end
+end)
+
+-- // ============================================
+-- // MINIMIZAR Y CERRAR
+-- // ============================================
+local function toggleMinimize()
+    isMinimized = not isMinimized
+    
+    if isMinimized then
+        TweenService:Create(MainFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+            Size = UDim2.new(0, 240, 0, 35)
+        }):Play()
+        DisplayFrame.Visible = false
+        ButtonsFrame.Visible = false
+        MinimizeButton.Text = "+"
+    else
+        TweenService:Create(MainFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+            Size = UDim2.new(0, 240, 0, 300)
+        }):Play()
+        DisplayFrame.Visible = true
+        ButtonsFrame.Visible = true
+        MinimizeButton.Text = "—"
+    end
+end
+
+MinimizeButton.MouseButton1Click:Connect(toggleMinimize)
+CloseButton.MouseButton1Click:Connect(function()
+    ScreenGui:Destroy()
+end)
+
+updateDisplay()
